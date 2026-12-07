@@ -1,6 +1,7 @@
 import Head from "next/head";
+import { Suspense } from "react";
+import ChatApp, { ChatAppFallback } from "@/components/ChatApp";
 
-// Placeholder until the chat UI is built.
 export default function Home() {
   return (
     <>
@@ -8,9 +9,10 @@ export default function Home() {
         <title>Enyx</title>
         <meta name="description" content="Chat with a language model running on this machine" />
       </Head>
-      <main className="flex flex-1 items-center justify-center p-8 font-sans">
-        <h1 className="text-2xl font-semibold">Enyx</h1>
-      </main>
+      {/* ChatApp renders only in the browser (it reads localStorage); the fallback is the server HTML. */}
+      <Suspense fallback={<ChatAppFallback />}>
+        <ChatApp />
+      </Suspense>
     </>
   );
 }

@@ -100,3 +100,18 @@ export function isChatStreamEvent(v: unknown): v is ChatStreamEvent {
 export interface HealthResponse extends HealthStatus {
   limits: { maxMessageChars: number; numCtx: number; systemPromptMaxChars: number };
 }
+
+export function isHealthResponse(v: unknown): v is HealthResponse {
+  if (!isObj(v) || !isObj(v.limits)) return false;
+  const { limits } = v;
+  return (
+    (v.server === "up" || v.server === "down") &&
+    typeof v.model === "string" &&
+    typeof v.modelInstalled === "boolean" &&
+    Array.isArray(v.installedModels) &&
+    v.installedModels.every((m) => typeof m === "string") &&
+    isNum(limits.maxMessageChars) &&
+    isNum(limits.numCtx) &&
+    isNum(limits.systemPromptMaxChars)
+  );
+}
