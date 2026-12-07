@@ -23,6 +23,30 @@ export class LlmError extends Error {
   }
 }
 
+/**
+ * The prompt did not fit the model's context window. Only raised because requests set
+ * `truncate: false`; without it Ollama silently drops the oldest messages instead.
+ * `promptTokens` is the server tokenizer's exact count, used to re-trim and retry.
+ */
+export class ContextOverflowError extends LlmError {
+  readonly promptTokens: number;
+  readonly contextTokens: number;
+
+  constructor(promptTokens: number, contextTokens: number, options?: { cause?: unknown }) {
+    super(
+      "MESSAGE_TOO_LONG",
+      `The conversation is ${promptTokens} tokens, more than the model's ${contextTokens}-token context window. Shorten the message or start a new chat.`,
+      options,
+    );
+    this.name = "ContextOverflowError";
+    this.promptTokens = promptTokens;
+    this.contextTokens = contextTokens;
+  }
+}
+
+/** Ollama: `request (2930 tokens) exceeds the available context size (256 tokens), try increasing it` */
+const CONTEXT_OVERFLOW = /request \((\d+) tokens\) exceeds the available context size \((\d+) tokens\)/i;
+
 function hasStatusCode(e: unknown): e is { status_code: number; message: string } {
   return typeof e === "object" && e !== null && typeof (e as { status_code?: unknown }).status_code === "number";
 }
@@ -54,6 +78,8 @@ export function toLlmError(
     });
   }
   if (hasStatusCode(e)) {
+    const overflow = CONTEXT_OVERFLOW.exec(e.message);
+    if (overflow) return new ContextOverflowError(Number(overflow[1]), Number(overflow[2]), { cause: e });
     if (e.status_code === 404 || /not found/i.test(e.message)) {
       return new LlmError("MODEL_NOT_FOUND", `Model "${ctx.model}" is not installed. Run: ollama pull ${ctx.model}`, { cause: e });
     }

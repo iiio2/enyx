@@ -8,6 +8,8 @@ export interface LlmConfig {
   numCtx: number;
   timeoutMs: number;
   keepAlive: string;
+  /** Longest single user message accepted (chars); longer ones get 413 MESSAGE_TOO_LONG. */
+  maxMessageChars: number;
 }
 
 export const DEFAULT_CONFIG: LlmConfig = {
@@ -16,6 +18,7 @@ export const DEFAULT_CONFIG: LlmConfig = {
   numCtx: 4096,
   timeoutMs: 120_000,
   keepAlive: "30m",
+  maxMessageChars: 8000,
 };
 
 function positiveInt(raw: string | undefined, fallback: number): number {
@@ -36,5 +39,6 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     numCtx: positiveInt(env.LLM_NUM_CTX, DEFAULT_CONFIG.numCtx),
     timeoutMs: positiveInt(env.LLM_TIMEOUT_MS, DEFAULT_CONFIG.timeoutMs),
     keepAlive: nonEmpty(env.LLM_KEEP_ALIVE, DEFAULT_CONFIG.keepAlive),
+    maxMessageChars: positiveInt(env.LLM_MAX_MESSAGE_CHARS, DEFAULT_CONFIG.maxMessageChars),
   };
 }

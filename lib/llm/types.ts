@@ -29,15 +29,18 @@ export interface GenerationStats {
   doneReason: string | null;
 }
 
-export type LlmErrorCode =
-  | "EMPTY_MESSAGE"
-  | "MESSAGE_TOO_LONG"
-  | "BAD_REQUEST"
-  | "LLM_UNREACHABLE"
-  | "MODEL_NOT_FOUND"
-  | "LLM_TIMEOUT"
-  | "ABORTED"
-  | "LLM_ERROR";
+export const LLM_ERROR_CODES = [
+  "EMPTY_MESSAGE",
+  "MESSAGE_TOO_LONG",
+  "BAD_REQUEST",
+  "LLM_UNREACHABLE",
+  "MODEL_NOT_FOUND",
+  "LLM_TIMEOUT",
+  "ABORTED",
+  "LLM_ERROR",
+] as const;
+
+export type LlmErrorCode = (typeof LLM_ERROR_CODES)[number];
 
 /** Events yielded by the client's stream; /api/chat serialises them as NDJSON lines. */
 export type StreamEvent =

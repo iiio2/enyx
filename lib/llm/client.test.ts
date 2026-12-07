@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_CONFIG, loadConfig } from "../config.ts";
 import { checkHealth, statsFromMetadata, streamChat } from "./client.ts";
-import { LlmError } from "./errors.ts";
+import { ContextOverflowError, LlmError } from "./errors.ts";
 import type { StreamEvent } from "./types.ts";
 
 const config = { ...DEFAULT_CONFIG, timeoutMs: 5_000 };
@@ -84,6 +84,7 @@ describe("streamChat", () => {
     expect(sent.model).toBe("llama3.2:3b");
     expect(sent.options.num_ctx).toBe(4096);
     expect(sent.messages).toEqual([{ role: "user", content: "hi" }]);
+    expect(sent.truncate).toBe(false);
   });
 
   it("maps a refused connection to LLM_UNREACHABLE", async () => {
@@ -104,6 +105,19 @@ describe("streamChat", () => {
     );
     expect(err.code).toBe("MODEL_NOT_FOUND");
     expect(err.message).toContain("ollama pull nope");
+  });
+
+  it("maps Ollama's context-overflow 400 to ContextOverflowError with the exact token count", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(
+      async () =>
+        new Response(JSON.stringify({ error: "request (2930 tokens) exceeds the available context size (4096 tokens), try increasing it" }), {
+          status: 400,
+        }),
+    );
+    const err = await catchLlmError(collect(streamChat({ config, messages: [{ role: "user", content: "hi" }], fetchImpl })));
+    expect(err).toBeInstanceOf(ContextOverflowError);
+    expect(err.code).toBe("MESSAGE_TOO_LONG");
+    expect((err as ContextOverflowError).promptTokens).toBe(2930);
   });
 
   it("flags a stream that ends without the final done chunk", async () => {

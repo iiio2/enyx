@@ -21,6 +21,19 @@ export interface StreamChatParams {
   now?: Clock;
 }
 
+/**
+ * ChatOllama with `truncate: false`: when the prompt exceeds num_ctx, Ollama returns a 400 with the
+ * exact token count instead of silently dropping the oldest messages (system prompt included).
+ * LangChain has no option for this field; ollama-js forwards the request object as-is.
+ */
+class StrictChatOllama extends ChatOllama {
+  override invocationParams(
+    options?: Parameters<ChatOllama["invocationParams"]>[0],
+  ): ReturnType<ChatOllama["invocationParams"]> & { truncate: false } {
+    return { ...super.invocationParams(options), truncate: false };
+  }
+}
+
 export function toLangChainMessages(messages: ChatMessage[]): BaseMessage[] {
   return messages.map((m) => {
     switch (m.role) {
@@ -78,7 +91,7 @@ export async function* streamChat(params: StreamChatParams): AsyncGenerator<Stre
     baseFetch(input, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, combined]) : combined });
 
   // One instance per request: ChatOllama's abort() cancels every request on its client.
-  const model = new ChatOllama({
+  const model = new StrictChatOllama({
     baseUrl: config.baseUrl,
     model: config.model,
     numCtx: config.numCtx,
